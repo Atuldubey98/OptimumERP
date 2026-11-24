@@ -1,4 +1,4 @@
-const { streamText, tool, jsonSchema } = require("ai");
+const { streamText, tool, jsonSchema, generateObject } = require("ai");
 const getHandler = require("./handlers");
 const rawTools = require("./tools");
 const logger = require("../logger");
@@ -262,7 +262,34 @@ const aiFactory = ({ provider, apiKey }) => {
     }
   };
 
-  return Object.freeze({ stream, processImage });
+  const generateObjectMethod = async (model, { messages = [], schema, mode = "json", maxTokens, abortSignal } = {}) => {
+    try {
+      const sdkMessages = convertToSdkMessages(messages);
+      const { object } = await generateObject({
+        model: aiProvider(model),
+        messages: sdkMessages,
+        schema: jsonSchema(schema),
+        temperature: 0,
+        mode,
+        maxTokens,
+        abortSignal,
+      });
+
+      return { object };
+    } catch (error) {
+      if (process.env.NODE_ENV === "development") console.log(error);
+
+      if (error.name === "AbortError" || error.message === "AbortError" || abortSignal?.aborted) {
+        logger.info("Object generation was aborted by the user.");
+        throw error;
+      }
+
+      logger.error(`Critical Object Generation Error: ${error.message}`);
+      throw error;
+    }
+  };
+
+  return Object.freeze({ stream, processImage, generateObject: generateObjectMethod });
 };
 
 aiFactory.getAIInstanceForProvider = async (orgId, providerId = null) => {

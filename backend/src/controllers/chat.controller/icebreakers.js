@@ -39,36 +39,34 @@ const icebreakers = async (req, res) => {
       userMessage: body.userPrompt,
     }).build();
 
-    const { text } = await ai.stream(body.model || defaultModel, {
-      messages: [
-        { role: "system", content: systemPrompt },
-        { role: "user", content: userPrompt },
-      ],
-      tools: false,
-      maxTokens: 1000,
-      body: { org: orgId, createdBy: req.session?.user?._id },
-    });
+    const messages = [
+      { role: "system", content: systemPrompt },
+      { role: "user", content: userPrompt },
+    ];
 
-    let prompts = [];
-    if (text) {
-      const clean = text.replace(/```json/g, "").replace(/```/g, "").trim();
-      const match = clean.match(/\[[\s\S]*\]/);
-      if (match) {
-        try {
-          const parsed = JSON.parse(match[0]);
-          if (Array.isArray(parsed)) {
-            prompts = parsed.slice(0, 3).map((p) => String(p).trim()).filter(Boolean);
-          }
-        } catch (err) {
-          logger.warn(`Failed to parse icebreakers JSON: ${err.message}`);
-        }
-      }
-    }
+    const schema = {
+      type: "object",
+      properties: {
+        prompts: {
+          type: "array",
+          items: {
+            type: "string",
+          },
+          maxItems: 3,
+        },
+      },
+      required: ["prompts"],
+    };
+
+    const { object } = await ai.generateObject(body.model || defaultModel, {
+      messages,
+      schema,
+    });
 
     return res.status(200).json({
       success: true,
       data: {
-        prompts,
+        prompts: object.prompts.slice(0, 3),
       },
     });
   } catch (err) {

@@ -24,17 +24,25 @@ const generateChatTitle = async (chat, { model, providerId } = {}) => {
     const prompt = promptFactory.titlePrompt().build();
     const userContent = userMessages.map((m) => m.content).join("\n");
 
-    const { text } = await ai.stream(model || defaultModel, {
+    const schema = {
+      type: "object",
+      properties: {
+        title: {
+          type: "string",
+        },
+      },
+      required: ["title"],
+    };
+
+    const { object } = await ai.generateObject(model || defaultModel, {
       messages: [
         { role: "system", content: prompt },
         { role: "user", content: userContent || "New conversation" },
       ],
-      tools: false,
-      maxTokens: 15,
-      body: { org: chat.org, createdBy: chat.user },
+      schema,
     });
 
-    const title = sanitizeTitle(text);
+    const title = sanitizeTitle(object?.title);
     await Chat.findByIdAndUpdate(chat._id, { title });
   } catch (error) {
     logger.error(`Failed to generate chat title: ${error.message}`);
