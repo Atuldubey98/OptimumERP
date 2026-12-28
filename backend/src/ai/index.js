@@ -161,6 +161,23 @@ const buildSdkTools = (body, onProgress) => {
   return record;
 };
 
+const extractErrorMessage = (error) => {
+  if (!error) return "Unknown error occurred.";
+  if (typeof error === "string") return error;
+  if (error.data?.error?.message) return error.data.error.message;
+  if (typeof error.responseBody === "string") {
+    try {
+      const parsed = JSON.parse(error.responseBody);
+      if (parsed?.error?.message) return parsed.error.message;
+      if (typeof parsed?.error === "string") return parsed.error;
+      if (parsed?.message) return parsed.message;
+    } catch {
+      if (error.responseBody.trim()) return error.responseBody;
+    }
+  }
+  return error.message || error.cause?.message || String(error);
+};
+
 const aiFactory = ({ provider, apiKey }) => {
   const hosts = {
     ollama: process.env.OLLAMA_HOST,
@@ -275,9 +292,8 @@ const aiFactory = ({ provider, apiKey }) => {
         return { text: "", downloads: [], newMessages: [], aborted: true };
       }
 
-      logger.error(`Critical Chat Flow Error: ${error.message}`);
-      const errorMsg = { role: "assistant", content: "Critical error encountered. Please try again." };
-      return { text: errorMsg.content, downloads: [], newMessages: [errorMsg] };
+      logger.error(`Critical Chat Flow Error: ${extractErrorMessage(error)}`);
+      return { text: "", downloads: [], newMessages: [], error: extractErrorMessage(error) };
     }
   };
 

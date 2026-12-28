@@ -15,6 +15,7 @@ export const useChatSocket = (orgId, providerId) => {
   const [isConnected, setIsConnected] = useState(false);
   const [isTyping, setIsTyping] = useState(false);
   const [statusMsg, setStatusMsg] = useState("Assistant is thinking...");
+  const [chatError, setChatError] = useState(null);
 
   const abortControllerRef = useRef(null);
   const statusQueue = useRef([]);
@@ -23,6 +24,7 @@ export const useChatSocket = (orgId, providerId) => {
   useEffect(() => {
     if (!userId) {
       setMessages([]);
+      setChatError(null);
       loadedId.current = null;
       setActiveChatId(null);
       return;
@@ -30,10 +32,17 @@ export const useChatSocket = (orgId, providerId) => {
     const loadHistory = async () => {
       try {
         const saved = await getChatHistory(userId);
-        setMessages(saved || []);
+        if (Array.isArray(saved)) {
+          setMessages(saved);
+          setChatError(null);
+        } else {
+          setMessages(saved?.messages || []);
+          setChatError(saved?.error || null);
+        }
         loadedId.current = userId;
       } catch (e) {
         setMessages([]);
+        setChatError(null);
         loadedId.current = userId;
       }
     };
@@ -42,9 +51,12 @@ export const useChatSocket = (orgId, providerId) => {
 
   useEffect(() => {
     if (userId && loadedId.current === userId) {
-      saveChatHistory(userId, messages.slice(-50));
+      saveChatHistory(userId, {
+        messages: messages.slice(-50),
+        error: chatError,
+      });
     }
-  }, [messages, userId, saveChatHistory]);
+  }, [messages, chatError, userId, saveChatHistory]);
 
   useEffect(() => {
     if (orgId && providerId) {
@@ -67,9 +79,32 @@ export const useChatSocket = (orgId, providerId) => {
     }, 800);
   }, []);
 
+  const handleStreamError = useCallback((errorMessage) => {
+    statusQueue.current = [];
+    setChatError(errorMessage || "An error occurred.");
+    setIsTyping(false);
+    setStatusMsg("Assistant is thinking...");
+    setMessages((prev) => {
+      const last = prev[prev.length - 1];
+      if (last?.role === "ai" && last?.streaming) {
+        if (!last.content) {
+          return prev.slice(0, -1);
+        }
+        return [
+          ...prev.slice(0, -1),
+          { ...last, streaming: false },
+        ];
+      }
+      return prev;
+    });
+  }, []);
+
   const handleEventData = useCallback((data) => {
     if (data.event === "ready" || data.event === "chat_switched") {
       setActiveChatId(data.chatId);
+
+    } else if (data.event === "error") {
+      handleStreamError(data.message);
 
     } else if (data.event === "stream_chunk") {
       setIsTyping(true);
@@ -141,10 +176,10 @@ export const useChatSocket = (orgId, providerId) => {
       statusQueue.current.push(data.message || data.content);
       processStatusQueue();
     }
-  }, [processStatusQueue]);
+  }, [processStatusQueue, handleStreamError]);
 
   const sendMessage = useCallback((payload, userMessage) => {
-    if (!orgId || !providerId) return;
+    if (!orgId || !providerId || chatError) return;
 
     if (abortControllerRef.current) {
       abortControllerRef.current.abort();
@@ -169,7 +204,21 @@ export const useChatSocket = (orgId, providerId) => {
     })
       .then(async (response) => {
         if (!response.ok) {
-          throw new Error(`Server error: ${response.status}`);
+          let errorMessage = `Server error: ${response.status}`;
+          try {
+            const text = await response.text();
+            if (text) {
+              try {
+                const parsed = JSON.parse(text);
+                errorMessage = parsed?.message || parsed?.error?.message || parsed?.error || text;
+              } catch {
+                errorMessage = text;
+              }
+            }
+          } catch {
+            errorMessage = `Server error: ${response.status}`;
+          }
+          throw new Error(errorMessage);
         }
 
         const reader = response.body.getReader();
@@ -198,15 +247,14 @@ export const useChatSocket = (orgId, providerId) => {
       })
       .catch((err) => {
         if (err.name === "AbortError") return;
-        setIsTyping(false);
-        setStatusMsg("Assistant is thinking...");
+        handleStreamError(err.message || "Unable to connect to the server.");
       })
       .finally(() => {
         if (abortControllerRef.current === controller) {
           abortControllerRef.current = null;
         }
       });
-  }, [orgId, providerId, handleEventData]);
+  }, [orgId, providerId, chatError, handleEventData, handleStreamError]);
 
   const clearHistory = async (model, clearProviderId) => {
     await instance.post(`/api/v1/organizations/${orgId}/chats/clear`, {
@@ -215,6 +263,7 @@ export const useChatSocket = (orgId, providerId) => {
       providerId: clearProviderId,
     });
     setMessages([]);
+    setChatError(null);
     await deleteChatHistory(userId);
   };
 
@@ -243,6 +292,7 @@ export const useChatSocket = (orgId, providerId) => {
     isConnected,
     isTyping,
     statusMsg,
+    chatError,
     sendMessage,
     clearHistory,
     activeChatId,

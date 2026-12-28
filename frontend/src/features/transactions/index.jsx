@@ -293,7 +293,7 @@ export default function TransactionsPage() {
           heading={t("transactions_ui.page.heading", { partyName })}
           tableData={transactionsResponse.items.map((item) => ({
             _id: item._id,
-            date: new Date(item.doc?.date || item.date).toLocaleDateString(),
+            date: moment(item.doc?.date || item.date).format("LL"),
             totalItems: item.doc?.items ? item.doc.items.length : "--",
             status: item.doc?.status || (item.doc?.voucherType ? labels[item.doc.voucherType] || item.doc.voucherType : "--"),
             num: item.doc?.num || item.doc?.purchaseNo || "--",

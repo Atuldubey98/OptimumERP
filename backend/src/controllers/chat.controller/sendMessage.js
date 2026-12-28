@@ -151,13 +151,18 @@ const sendMessage = async (req, res) => {
     const aiInputHistory = isVisionEnabled ? history : history.map(m => ({ ...m, images: undefined }));
     const prunedInputHistory = pruneHistory(aiInputHistory, 25);
 
-    const { text, downloads, newMessages, aborted } = await ai.stream(model, {
+    const { text, downloads, newMessages, aborted, error } = await ai.stream(model, {
       messages: prunedInputHistory,
       body: { org: orgId, createdBy: userId, user: req.session.user },
       onProgress: (status) => writeEvent(res, status),
       onChunk: (chunk) => writeEvent(res, { event: "stream_chunk", content: chunk }),
       abortSignal: abortController.signal,
     });
+
+    if (error) {
+      writeEvent(res, { event: "error", message: error });
+      return res.end();
+    }
 
     if (newMessages.length > 0) {
       chatService.addMessages(chatId, [userMessage, ...newMessages])
@@ -173,7 +178,7 @@ const sendMessage = async (req, res) => {
   } catch (error) {
     logger.error(`Chat Stream Error: ${error.message}`);
     if (config.NODE_ENV === "development") console.log(error);
-    writeEvent(res, { event: "error", message: "Unable to process the request." });
+    writeEvent(res, { event: "error", message: error?.message || "Unable to process the request." });
   } finally {
     res.end();
   }

@@ -32,10 +32,12 @@ const ChatInput = memo(({
   activeProviders,
   selectedProviderId,
   setSelectedProviderId,
-  abortMessage
+  abortMessage,
+  isBlocked = false,
 }) => {
   const currentModel = availableModels.find(m => m.id === selectedModel);
   const hasNoProvider = !activeProviders || activeProviders.length === 0;
+  const isDisabled = hasNoProvider || isBlocked;
   const { isOpen: isModelModalOpen, onOpen: onModelModalOpen, onClose: onModelModalClose } = useDisclosure();
   const charsLeft = 1000 - (input || "").length;
 
@@ -70,14 +72,16 @@ const ChatInput = memo(({
             placeholder={
               hasNoProvider
                 ? "Configure an AI provider to start chatting..."
+                : isBlocked
+                ? "Chat blocked due to an error. Reset to start a new chat."
                 : isListening
                 ? "Listening..."
                 : "Ask me anything..."
             }
             value={input}
-            disabled={hasNoProvider}
+            disabled={isDisabled}
             onChange={(e) => {
-              if (hasNoProvider) return;
+              if (isDisabled) return;
               let val = e.target.value;
               // Trim leading whitespace
               val = val.replace(/^\s+/, "");
@@ -88,7 +92,7 @@ const ChatInput = memo(({
                 setInput(val);
               }
             }}
-            onKeyDown={hasNoProvider ? undefined : handleKeyDown}
+            onKeyDown={isDisabled ? undefined : handleKeyDown}
             fontSize="13px"
             width="100%"
             p={3}
@@ -118,7 +122,7 @@ const ChatInput = memo(({
                     size="sm"
                     icon={<FiMic size={16} />}
                     onClick={isListening ? stopListening : startListening}
-                    isDisabled={hasNoProvider}
+                    isDisabled={isDisabled}
                     color={isListening ? "red.400" : "whiteAlpha.600"}
                     _light={{ color: isListening ? "red.500" : "gray.400" }}
                     _hover={{ bg: "whiteAlpha.200" }}
@@ -134,7 +138,7 @@ const ChatInput = memo(({
                     size="sm"
                     icon={<FiPaperclip size={16} />}
                     onClick={() => fileInputRef.current.click()}
-                    isDisabled={hasNoProvider}
+                    isDisabled={isDisabled}
                     color="whiteAlpha.600"
                     _light={{ color: "gray.400" }}
                     _hover={{ bg: "whiteAlpha.200" }}
@@ -232,7 +236,7 @@ const ChatInput = memo(({
                   size="sm"
                   icon={<FiSend size={14} />}
                   onClick={handleSend}
-                  isDisabled={!isConnected || (!(input || "").trim() && !attachment)}
+                  isDisabled={!isConnected || isBlocked || (!(input || "").trim() && !attachment)}
                   borderRadius="lg"
                   boxShadow="md"
                   _hover={{ transform: "scale(1.05)" }}

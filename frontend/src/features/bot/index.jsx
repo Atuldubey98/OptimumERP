@@ -28,6 +28,7 @@ import TypingIndicator from "./components/TypingIndicator";
 import ResetDialog from "./components/ResetDialog";
 import SetupRequired from "./components/SetupRequired";
 import EmptyState from "./components/EmptyState";
+import ChatErrorBanner from "./components/ChatErrorBanner";
 
 const ChatWidget = () => {
   const [isOpen, setIsOpen] = useState(false);
@@ -47,7 +48,7 @@ const ChatWidget = () => {
   const [selectedProviderId, setSelectedProviderId] = useState(() => localStorage.getItem("selected_ai_provider") || "");
   const [pendingProviderId, setPendingProviderId] = useState(null);
 
-  const { messages, setMessages, isConnected, isTyping, statusMsg, sendMessage, clearHistory, abortMessage } = useChatSocket(orgId, selectedProviderId);
+  const { messages, setMessages, isConnected, isTyping, statusMsg, chatError, sendMessage, clearHistory, abortMessage } = useChatSocket(orgId, selectedProviderId);
   const { setting } = useCurrentOrgCurrency();
 
   const { value: AI_MODELS } = useProperty("AI_MODELS");
@@ -94,7 +95,7 @@ const ChatWidget = () => {
     iceBreakers: iceBreakersConfig,
     selectedModel,
     messages,
-    isTyping,
+    isTyping: isTyping || Boolean(chatError),
     setMessages,
   });
 
@@ -127,11 +128,11 @@ const ChatWidget = () => {
 
   useEffect(() => {
     scrollToBottom();
-  }, [messages, isOpen, isTyping, statusMsg, scrollToBottom]);
+  }, [messages, isOpen, isTyping, statusMsg, chatError, scrollToBottom]);
 
   const handleSend = useCallback((overrideText) => {
     const textToSend = (typeof overrideText === "string" ? overrideText : input).trim();
-    if ((!textToSend && !attachment) || !isConnected) return;
+    if ((!textToSend && !attachment) || !isConnected || chatError) return;
     const now = new Date().toISOString();
     const payload = {
       message: textToSend,
@@ -156,7 +157,7 @@ const ChatWidget = () => {
     setInput("");
     clearAttachment();
     setHistoryIndex(-1);
-  }, [input, attachment, isConnected, sendMessage, clearAttachment, selectedModel]);
+  }, [input, attachment, isConnected, chatError, sendMessage, clearAttachment, selectedModel]);
 
 
 
@@ -236,7 +237,7 @@ const ChatWidget = () => {
                   isConnected={isConnected}
                   onToggle={toggleOpen}
                   onReset={onResetOpen}
-                  showReset={messages.length > 0 && activeProviders.length > 0}
+                  showReset={(messages.length > 0 || Boolean(chatError)) && activeProviders.length > 0}
                   hasProvider={activeProviders.length > 0}
                 />
 
@@ -251,19 +252,20 @@ const ChatWidget = () => {
                       />
                     ) : messages.length === 0 ? (
                       <EmptyState
-                        defaultIceBreakers={defaultIceBreakers}
-                        onSelectIceBreaker={handleSend}
+                        defaultIceBreakers={chatError ? [] : defaultIceBreakers}
+                        onSelectIceBreaker={chatError ? undefined : handleSend}
                       />
                     ) : (
                       <MessageList
                         messages={messages}
                         formatTime={formatTime}
-                        onSelectIceBreaker={handleSend}
+                        onSelectIceBreaker={chatError ? undefined : handleSend}
                         isIcebreakersLoading={isIcebreakersLoading}
                       />
                     )}
 
                     {isTyping && <TypingIndicator statusMsg={statusMsg} />}
+                    {chatError && <ChatErrorBanner error={chatError} onReset={onResetOpen} />}
                   </VStack>
                 </Box>
 
@@ -288,7 +290,7 @@ const ChatWidget = () => {
                   activeProviders={activeProviders}
                   selectedProviderId={selectedProviderId}
                   setSelectedProviderId={(id, closeSettingsModal) => {
-                    if (messages.length > 0) {
+                    if (messages.length > 0 || chatError) {
                       setPendingProviderId(id);
                       if (closeSettingsModal) closeSettingsModal();
                       onResetOpen();
@@ -298,6 +300,7 @@ const ChatWidget = () => {
                     }
                   }}
                   abortMessage={abortMessage}
+                  isBlocked={Boolean(chatError)}
                 />
               </Flex>
             </motion.div>
