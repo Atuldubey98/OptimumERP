@@ -826,6 +826,20 @@
             "value": "defaultModel"
           }
         ]
+      },
+      {
+        "name": "OpenRouter",
+        "value": "openrouter",
+        "fields": [
+          {
+            "name": "API Key",
+            "label": "apiKey"
+          },
+          {
+            "name": "Default Model",
+            "label": "defaultModel"
+          }
+        ]
       }
     ]
   },
@@ -1247,6 +1261,128 @@
           "id": "llama-3.1-8b-instant",
           "name": "llama-3.1-8b-instant",
           "provider": "groq",
+          "thinking": false,
+          "tools": true,
+          "vision": false
+        }
+      ],
+      "openrouter": [
+        {
+          "id": "openrouter/free",
+          "name": "Free Models Router",
+          "provider": "openrouter",
+          "thinking": true,
+          "tools": true,
+          "vision": true
+        },
+        {
+          "id": "google/gemma-4-31b-it:free",
+          "name": "Google: Gemma 4 31B (free)",
+          "provider": "openrouter",
+          "thinking": true,
+          "tools": true,
+          "vision": true
+        },
+        {
+          "id": "google/gemma-4-26b-a4b-it:free",
+          "name": "Google: Gemma 4 26B A4B (free)",
+          "provider": "openrouter",
+          "thinking": true,
+          "tools": true,
+          "vision": true
+        },
+        {
+          "id": "nvidia/nemotron-3.5-super-vl:free",
+          "name": "NVIDIA: Nemotron 3.5 Super VL (free)",
+          "provider": "openrouter",
+          "thinking": true,
+          "tools": true,
+          "vision": true
+        },
+        {
+          "id": "nvidia/nemotron-3.5-lightning:free",
+          "name": "NVIDIA: Nemotron 3.5 Lightning (free)",
+          "provider": "openrouter",
+          "thinking": true,
+          "tools": true,
+          "vision": false
+        },
+        {
+          "id": "nvidia/nemotron-3-ultra-550b-a55b:free",
+          "name": "NVIDIA: Nemotron 3 Ultra (free)",
+          "provider": "openrouter",
+          "thinking": true,
+          "tools": true,
+          "vision": false
+        },
+        {
+          "id": "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free",
+          "name": "NVIDIA: Nemotron 3 Nano Omni (free)",
+          "provider": "openrouter",
+          "thinking": true,
+          "tools": true,
+          "vision": true
+        },
+        {
+          "id": "z-ai/glm-5.3:free",
+          "name": "Z.ai: GLM 5.3 (free)",
+          "provider": "openrouter",
+          "thinking": true,
+          "tools": true,
+          "vision": false
+        },
+        {
+          "id": "~z-ai/glm-latest:free",
+          "name": "Z.ai: GLM Latest (free)",
+          "provider": "openrouter",
+          "thinking": true,
+          "tools": true,
+          "vision": false
+        },
+        {
+          "id": "prime-intellect/intellect-4:free",
+          "name": "Prime Intellect: INTELLECT-4 (free)",
+          "provider": "openrouter",
+          "thinking": true,
+          "tools": true,
+          "vision": false
+        },
+        {
+          "id": "particle-ai/particle-1:free",
+          "name": "Particle AI: Particle-1 (free)",
+          "provider": "openrouter",
+          "thinking": true,
+          "tools": true,
+          "vision": true
+        },
+        {
+          "id": "recursive/flint-v1.1:free",
+          "name": "Recursive: Flint 1.1 (free)",
+          "provider": "openrouter",
+          "thinking": true,
+          "tools": true,
+          "vision": false
+        },
+        {
+          "id": "~recursive/flint-latest:free",
+          "name": "Recursive: Flint Latest (free)",
+          "provider": "openrouter",
+          "thinking": true,
+          "tools": true,
+          "vision": false
+        },
+        {
+          "id": "liquid/lfm-3-1.7b:free",
+          "name": "LiquidAI: LFM3-1.7B (free)",
+          "provider": "openrouter",
+          "thinking": true,
+          "tools": true,
+          "vision": false
+        },
+        {
+          "id": "scaledown/toolcall:free",
+          "name": "ScaleDown: Toolcall (free)",
+          "provider": "openrouter",
           "thinking": false,
           "tools": true,
           "vision": false

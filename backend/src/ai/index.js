@@ -165,6 +165,7 @@ const aiFactory = ({ provider, apiKey }) => {
   const hosts = {
     ollama: process.env.OLLAMA_HOST,
     grok: process.env.GROK_HOST,
+    openrouter: process.env.OPENROUTER_HOST,
   };
   const host = hosts[provider];
 
@@ -230,15 +231,33 @@ const aiFactory = ({ provider, apiKey }) => {
         generateOptions.maxTokens = maxTokens;
       }
 
+      let streamError = null;
+      generateOptions.onError = ({ error }) => {
+        streamError = error;
+      };
+
       const result = streamText(generateOptions);
 
-      for await (const textChunk of result.textStream) {
-        if (onChunk) {
-          onChunk(textChunk);
+      let finalText = "";
+      for await (const part of result.fullStream) {
+        if (part.type === "text-delta") {
+          finalText += part.textDelta;
+          if (onChunk) {
+            onChunk(part.textDelta);
+          }
+        } else if (part.type === "error") {
+          streamError = part.error;
         }
       }
 
-      const finalText = await result.text;
+      if (abortSignal?.aborted) {
+        logger.info("Chat generation was aborted by the user.");
+        return { text: finalText, downloads: [], newMessages: [], aborted: true };
+      }
+
+      if (streamError) {
+        throw streamError;
+      }
 
       if (finalText) {
         newMessages.push({ role: "assistant", content: finalText });

@@ -444,7 +444,7 @@ export default function AiProviders({ formik }) {
         <Box>
           <Heading fontSize="md">AI Providers</Heading>
           <Text fontSize="xs" color="gray.500">
-            Configure LLM provider connections (e.g. Grok, Ollama) for OptiBot.
+            Configure LLM provider connections (e.g. Grok, Ollama, OpenRouter) for OptiBot.
           </Text>
         </Box>
         <Tooltip

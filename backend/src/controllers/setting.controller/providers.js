@@ -9,7 +9,7 @@ const { SettingNotFound, ProviderNotFound } = require("../../errors/setting.erro
 const create = async (req, res) => {
     const schema = Joi.object({
         name: Joi.string().required(),
-        provider: Joi.string().valid("grok", "ollama").required(),
+        provider: Joi.string().valid("grok", "ollama", "openrouter").required(),
         fields: Joi.object({
             apiKey: Joi.string().required(),
             defaultModel: Joi.string().required(),

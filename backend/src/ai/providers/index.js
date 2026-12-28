@@ -15,6 +15,12 @@ const providerConfigs = {
       baseURL: `${host || process.env.OLLAMA_HOST || "http://localhost:11434"}/v1`,
       apiKey,
     }),
+
+  openrouter: ({ apiKey, host }) =>
+    createOpenAI({
+      baseURL: host || process.env.OPENROUTER_HOST || "https://openrouter.ai/api/v1",
+      apiKey,
+    }),
 };
 
 const getProvider = (providerType, config) => {

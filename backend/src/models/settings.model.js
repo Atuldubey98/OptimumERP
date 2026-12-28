@@ -154,7 +154,7 @@ const settingSchema = new Schema({
       {
         provider: {
           type: String,
-          enum: ["grok", "ollama"],
+          enum: ["grok", "ollama", "openrouter"],
         },
         fields: {
           apiKey: String,

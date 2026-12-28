@@ -2,3 +2,5 @@
 !.env.example
 nginx.conf
 GEMINI.md
+.agents
+docs

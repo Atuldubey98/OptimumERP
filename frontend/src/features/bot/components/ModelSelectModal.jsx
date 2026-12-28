@@ -23,6 +23,7 @@ import { useState, useMemo } from "react";
 const PROVIDER_COLORS = {
   ollama: { scheme: "green", dot: "#38A169" },
   grok: { scheme: "purple", dot: "#805AD5" },
+  openrouter: { scheme: "blue", dot: "#3182CE" },
 };
 
 const ProviderDot = ({ provider }) => {
