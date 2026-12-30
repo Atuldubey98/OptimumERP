@@ -191,7 +191,11 @@ const getOrgStatsData = async ({ period, orgId }) => {
             totalTax: { $sum: "$totalTax" },
             total: { $sum: "$total" },
             shippingCharges: { $sum: "$shippingCharges" },
-            grandTotal: { $sum: "$grandTotal" },
+            grandTotal: {
+              $sum: {
+                $add: ["$total", "$totalTax", { $ifNull: ["$shippingCharges", 0] }],
+              },
+            },
             count: { $sum: 1 },
           },
         },
@@ -205,7 +209,11 @@ const getOrgStatsData = async ({ period, orgId }) => {
             totalTax: { $sum: "$totalTax" },
             total: { $sum: "$total" },
             shippingCharges: { $sum: "$shippingCharges" },
-            grandTotal: { $sum: "$grandTotal" },
+            grandTotal: {
+              $sum: {
+                $add: ["$total", "$totalTax", { $ifNull: ["$shippingCharges", 0] }],
+              },
+            },
             count: { $sum: 1 },
           },
         },

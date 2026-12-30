@@ -24,9 +24,17 @@ exports.create = async (body, session = null) => {
 }
 exports.findOne = async (params) => {
     const filter = { org: params.org };
-    if (mongoose.Types.ObjectId.isValid(params.partyId)) filter._id = params.partyId;
-    if (params.name) {
+    let hasIdentifier = false;
+    if (mongoose.Types.ObjectId.isValid(params.partyId)) {
+        filter._id = params.partyId;
+        hasIdentifier = true;
+    }
+    if (params.name && params.name.toString().trim()) {
         filter["$text"] = { $search: searchUtils.escapeTextSearch(params.name) };
+        hasIdentifier = true;
+    }
+    if (!hasIdentifier) {
+        return null;
     }
     const party = await Party.findOne(filter).select(params?.select).lean().exec();
     return party;

@@ -6,6 +6,7 @@ const Invoice = require("../../models/invoice.model");
 const Purchase = require("../../models/purchase.model");
 const { moneyUtils } = require("../../utils");
 const settingService = require("../../services/setting.service");
+const { createPaymentVoucherDto, addPaymentDto } = require("../../dto/paymentVoucher.dto");
 
 const formalizePaymentVoucherForAi = (v, decimalDigits) => {
   if (!v) return null;
@@ -25,12 +26,6 @@ const formalizePaymentVoucherForAi = (v, decimalDigits) => {
 const createPaymentVoucher = async (params) => {
   const { org, createdBy, user, ...body } = params;
 
-  const party = await partyService.upsert({
-    org,
-    partyId: body.partyId,
-    name: body.partyName,
-  });
-
   const displaySetting = await settingService.getDisplaySettingForOrg(org);
   const currencyConfig = await moneyUtils.getCurrencyConfigByCode(displaySetting?.currency || "INR");
   const decimalDigits = currencyConfig?.decimal_digits ?? 2;
@@ -39,17 +34,45 @@ const createPaymentVoucher = async (params) => {
     ? (body.refDocModel === "invoice" ? "receipt" : "payment")
     : body.voucherType;
 
+  const date = body.date || new Date().toISOString().split("T")[0];
+  const amount = moneyUtils.toSmallestUnit(body.amount, decimalDigits);
+
+  const isLinkedDoc = Boolean(body.refDocId && body.refDocModel);
+  let party = null;
+  if (body.partyId || body.partyName) {
+    party = await partyService.findOne({
+      org,
+      partyId: body.partyId,
+      name: body.partyName,
+    });
+    if (!party && !isLinkedDoc) {
+      throw new Error("Party not found. Ask the user to confirm an existing party or provide full details (including billing address) to create one.");
+    }
+  } else if (!isLinkedDoc) {
+    throw new Error("Party is required for a standalone payment voucher.");
+  }
+
   const voucherData = {
-    party: party._id,
-    amount: moneyUtils.toSmallestUnit(body.amount, decimalDigits),
+    ...(party && { party: party._id.toString() }),
+    amount,
     paymentMode: body.paymentMode,
-    date: body.date || new Date().toISOString().split("T")[0],
+    date,
     voucherType: resolvedVoucherType,
-    description: body.description,
+    description: body.description || "",
   };
 
+  if (isLinkedDoc) {
+    await addPaymentDto.validateAsync(voucherData);
+  } else {
+    await createPaymentVoucherDto.validateAsync({
+      ...voucherData,
+      createdBy: createdBy?.toString(),
+      org: org?.toString(),
+    });
+  }
+
   const voucher = await executeMongoDbTransaction(async (session) => {
-    if (body.refDocId && body.refDocModel) {
+    if (isLinkedDoc) {
       return await addPaymentToDoc({
         id: body.refDocId,
         orgId: org,

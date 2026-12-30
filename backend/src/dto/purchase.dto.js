@@ -1,8 +1,8 @@
 const Joi = require("joi");
 const itemSchema = Joi.object({
   name: Joi.string().required().label("Item name"),
-  price: Joi.number().integer().required().label("Price"),
-  quantity: Joi.number().required().label("Quantity"),
+  price: Joi.number().integer().min(0).required().label("Price"),
+  quantity: Joi.number().positive().required().label("Quantity"),
   code: Joi.string().allow("").optional().label("HSN/SAC Code"),
   um: Joi.string().default("none").label("Unit of measurement"),
   tax: Joi.string().default("none").label("GST applicable"),
@@ -15,7 +15,7 @@ const purchaseDto = Joi.object({
   org: Joi.string().optional().label("Organization"),
   billingAddress: Joi.string().required().label("Party Address"),
   terms: Joi.string().optional().allow("").label("Terms & Conditions"),
-  items: Joi.array().items(itemSchema).required().label("Invoice Items"),
+  items: Joi.array().items(itemSchema).min(1).required().label("Invoice Items"),
   date: Joi.date().required().label("Purchase Invoice date"),
   shippingCharges: Joi.number().integer().min(0).default(0).label("Shipping Charges"),
   createdBy: Joi.string().optional(),

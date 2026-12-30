@@ -90,6 +90,9 @@ const aiUtils = {
       if (val.constructor && val.constructor.name === "ObjectId") {
         return val.toString();
       }
+      if (val instanceof Date) {
+        return val.toISOString();
+      }
       if (typeof val.toObject === "function") {
         val = val.toObject();
       }

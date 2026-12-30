@@ -1,8 +1,8 @@
 const Joi = require("joi");
 const itemSchema = Joi.object({
   name: Joi.string().required(),
-  price: Joi.number().integer().required(),
-  quantity: Joi.number().required(),
+  price: Joi.number().integer().min(0).required(),
+  quantity: Joi.number().positive().required(),
   um: Joi.string().default("none"),
   code : Joi.string().default("HSN/SAC Code").allow(""),
   tax: Joi.string().default("none"),
@@ -16,7 +16,7 @@ const quoteDto = Joi.object({
   terms: Joi.string().optional().allow("").label("Terms and Conditions"),
   prefix : Joi.string().required().allow("").label("Prefix"),
   org : Joi.string().optional(),
-  items: Joi.array().items(itemSchema).required().label("Quotation Items"),
+  items: Joi.array().items(itemSchema).min(1).required().label("Quotation Items"),
   date: Joi.date().required().label("Quotation date"),
   sequence: Joi.number()
     .required()

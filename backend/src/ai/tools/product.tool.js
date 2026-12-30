@@ -4,7 +4,7 @@ const productTools = [
     function: {
       name: "get_product_details",
       description:
-        "Search for products in the inventory to check current stock levels, pricing, and details. Use this when the user asks about product availability or prices.",
+        "Search for products in the inventory to check pricing and details. Use this when the user asks about product availability or prices.",
       parameters: {
         type: "object",
         properties: {
@@ -50,11 +50,8 @@ const productTools = [
           },
           um: {
             type: "string",
-            description: `The Unit of Measure. If not directly specified : 
-    - Guess 'pcs' for physical products (e.g., Mouse, Laptop).
-    - Guess 'kg' or 'ltr' for raw materials/groceries based on name.
-    - Guess 'hours' or 'units' for services (e.g., Installation, Consulting).
-    - If unsure, default to 'pcs'.`,
+            description:
+              "The Unit of Measure _id, name, or unit symbol retrieved via 'get_ums'. Do not guess or assume a unit; ask the user if not specified.",
           },
           type: {
             type: "string",

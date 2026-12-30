@@ -34,13 +34,31 @@ const expenseHandlers = {
         : null;
       const decimalDigits = currencyConfig?.decimal_digits ?? 2;
 
+      const page = Math.max(parseInt(params.page, 10) || 1, 1);
+      const limit = Math.min(Math.max(parseInt(params.limit, 10) || 10, 1), 25);
+      const skip = (page - 1) * limit;
+
       const filter = { org: params.org };
       if (params.category) {
         const categories = await expenseCategoryService.getExpenseCategoryListForOrg(params.org);
         const category = categories.find(c => 
           c.name.toLowerCase().includes(params.category.toLowerCase())
         );
-        if (category) filter.category = category._id;
+        if (!category) {
+          return {
+            data: [],
+            matchedCategory: false,
+            message: `No expense category found matching "${params.category}".`,
+            pagination: {
+              total: 0,
+              page,
+              limit,
+              totalPages: 0,
+              hasMore: false,
+            },
+          };
+        }
+        filter.category = category._id;
       }
 
       if (params.date) {
@@ -54,10 +72,6 @@ const expenseHandlers = {
         if (params.startDate) filter.date.$gte = new Date(params.startDate);
         if (params.endDate) filter.date.$lte = new Date(params.endDate);
       }
-
-      const page = Math.max(parseInt(params.page, 10) || 1, 1);
-      const limit = Math.min(Math.max(parseInt(params.limit, 10) || 10, 1), 25);
-      const skip = (page - 1) * limit;
 
       const [total, expenses] = await Promise.all([
         Expense.countDocuments(filter),
@@ -94,6 +108,15 @@ const expenseHandlers = {
       const decimalDigits = currencyConfig?.decimal_digits ?? 2;
       const toSmallest = (val) => moneyUtils.toSmallestUnit(val, decimalDigits);
 
+      const rawParams = {
+        ...params,
+        category: null,
+        amount: toSmallest(params.amount),
+        org
+      };
+
+      const validated = await expenseDto.validateAsync({ ...rawParams, createdBy: createdBy?.toString() });
+
       let categoryId = null;
       if (params.category) {
         const categories = await expenseCategoryService.getExpenseCategoryListForOrg(org);
@@ -104,22 +127,15 @@ const expenseHandlers = {
         if (!category) {
           category = await expenseCategoryService.create({
             name: params.category,
-            org: org
+            org: org,
+            ...(createdBy && { createdBy: createdBy.toString() }),
           });
           expenseCategoryService.invalidateExpenseCategoryCache(org);
         }
         categoryId = category._id.toString();
       }
 
-      const rawParams = {
-        ...params,
-        category: categoryId,
-        amount: toSmallest(params.amount),
-        org
-      };
-
-      const body = await expenseDto.validateAsync({ ...rawParams, createdBy: createdBy?.toString() });
-      body.org = org;
+      const body = { ...validated, category: categoryId, org };
 
       const expense = await expenseService.createExpense(body);
       return formalizeExpenseForAi(await Expense.findById(expense._id).populate("category").lean(), decimalDigits);
@@ -139,7 +155,11 @@ const expenseHandlers = {
 
   create_expense_category: async (params) => {
     try {
-      const category = await expenseCategoryService.create(params);
+      const category = await expenseCategoryService.create({
+        name: params.name,
+        org: params.org,
+        ...(params.createdBy && { createdBy: params.createdBy.toString() }),
+      });
       expenseCategoryService.invalidateExpenseCategoryCache(params.org);
       return formalizeExpenseCategoryForAi(category);
     } catch (error) {

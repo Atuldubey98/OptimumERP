@@ -3,7 +3,7 @@ const productService = require("../../services/product.service");
 const { getDetailedSettingForOrg, getDisplaySettingForOrg } = require("../../services/setting.service");
 const { getUmListForOrg } = require("../../services/um.service");
 const { moneyUtils } = require("../../utils");
-const formalizeProductForAi = (product, decimalDigits) => {
+const formalizeProductForAi = (product, decimalDigits, resolvedUm = null) => {
   if (!product) return null;
   return {
     _id: product._id,
@@ -12,6 +12,7 @@ const formalizeProductForAi = (product, decimalDigits) => {
     costPrice: moneyUtils.fromSmallestUnit(product.costPrice || 0, decimalDigits),
     code: product.code,
     type: product.type,
+    ...(resolvedUm && { um: { _id: resolvedUm._id, name: resolvedUm.name, unit: resolvedUm.unit } }),
   };
 };
 
@@ -45,15 +46,16 @@ const productHandlers = {
 
       const body = await productDto.validateAsync({ ...rawParams, createdBy: createdBy?.toString() });
       const setting = await getDetailedSettingForOrg(org);
+      const ums = await getUmListForOrg(org);
       let um = setting?.receiptDefaults?.um?._id?.toString();
       if (body?.um) {
-        const ums = await getUmListForOrg(org);
-        const storedUm = ums.find((um) => {
-          const searchTerm = body?.um.toLowerCase();
+        const searchTerm = body.um.trim().toLowerCase();
+        const storedUm = ums.find((item) => {
           if (!searchTerm) return false;
           return (
-            um.name.toLowerCase().includes(searchTerm) ||
-            um.unit.toLowerCase().includes(searchTerm)
+            item._id.toString() === body.um.trim() ||
+            item.name.toLowerCase().includes(searchTerm) ||
+            item.unit.toLowerCase().includes(searchTerm)
           );
         });
 
@@ -61,10 +63,11 @@ const productHandlers = {
           ? storedUm._id.toString()
           : setting?.receiptDefaults?.um?._id?.toString();
       }
+      const resolvedUm = ums.find((item) => item._id.toString() === um) || null;
       body.um = um;
       body.org = org;
       const product = await productService.create(body);
-      return formalizeProductForAi(product, decimalDigits);
+      return formalizeProductForAi(product, decimalDigits, resolvedUm);
     } catch (error) {
       throw error;
     }

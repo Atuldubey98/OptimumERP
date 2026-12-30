@@ -1,3 +1,4 @@
+const { isValidObjectId } = require("mongoose");
 const Party = require("../../models/party.model");
 const partyService = require("../../services/party.service");
 const settingService = require("../../services/setting.service")
@@ -40,6 +41,15 @@ const partyHandler = {
   },
   get_party_ledger: async (params) => {
     try {
+      if (!params.partyId || !isValidObjectId(params.partyId)) {
+        throw new Error("A valid partyId is required to fetch a party ledger.");
+      }
+
+      const partyExists = await Party.exists({ _id: params.partyId, org: params.org });
+      if (!partyExists) {
+        throw new Error("Party not found for this organization.");
+      }
+
       const parseDuration = (duration) => {
         if (!duration) return null;
 

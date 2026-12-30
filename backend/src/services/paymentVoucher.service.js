@@ -39,6 +39,22 @@ exports.createPaymentVoucher = async ({ orgId, userId, body, doc, docModel, vouc
     ? (docModel === "invoice" ? "receipt" : "payment")
     : (voucherType || body.voucherType);
 
+  if (typeof body.amount !== "number" || !Number.isFinite(body.amount) || body.amount <= 0) {
+    throw new Error("Payment amount must be greater than zero");
+  }
+
+  if (doc) {
+    const grandTotal = billUtils.calculateGrandTotal(doc);
+    const totalPaid = doc.paymentVoucherBalance || 0;
+    const remaining = grandTotal - totalPaid;
+    if (remaining <= 0) {
+      throw new Error(`${docModel} ${doc.num || doc._id} is already fully paid`);
+    }
+    if (body.amount > remaining) {
+      throw new Error(`Payment amount exceeds the remaining balance for ${docModel} ${doc.num || doc._id}`);
+    }
+  }
+
   const voucherData = {
     org: orgId,
     party: doc ? doc.party : body.party,
@@ -171,6 +187,25 @@ exports.updatePaymentVoucher = async ({ id, orgId, userId, body, session }) => {
   }
   voucher.updatedBy = userId;
 
+  if (voucher.amount <= 0) {
+    throw new Error("Payment amount must be greater than zero");
+  }
+
+  let linkedDoc = null;
+  if (voucher.refDoc && voucher.refDocModel && oldAmount !== voucher.amount) {
+    const Model = require(`../models/${voucher.refDocModel}.model`);
+    linkedDoc = await Model.findOne({ _id: voucher.refDoc, org: orgId }).session(session);
+    if (linkedDoc) {
+      const grandTotal = billUtils.calculateGrandTotal(linkedDoc);
+      const nextBalance = (linkedDoc.paymentVoucherBalance || 0) - oldAmount + voucher.amount;
+      if (nextBalance > grandTotal) {
+        throw new Error(`Payment amount exceeds the remaining balance for ${voucher.refDocModel} ${linkedDoc.num || linkedDoc._id}`);
+      }
+      linkedDoc.paymentVoucherBalance = nextBalance;
+      linkedDoc.updatedBy = userId;
+    }
+  }
+
   await voucher.save({ session });
 
   await Transaction.updateOne(
@@ -186,15 +221,9 @@ exports.updatePaymentVoucher = async ({ id, orgId, userId, body, session }) => {
     { session }
   );
 
-  if (voucher.refDoc && voucher.refDocModel && oldAmount !== voucher.amount) {
-    const Model = require(`../models/${voucher.refDocModel}.model`);
-    const doc = await Model.findOne({ _id: voucher.refDoc, org: orgId }).session(session);
-    if (doc) {
-      doc.paymentVoucherBalance = (doc.paymentVoucherBalance || 0) - oldAmount + voucher.amount;
-      doc.updatedBy = userId;
-      await updateDocPaymentStatus({ doc });
-      await doc.save({ session });
-    }
+  if (linkedDoc) {
+    await updateDocPaymentStatus({ doc: linkedDoc });
+    await linkedDoc.save({ session });
   }
 
   return voucher;

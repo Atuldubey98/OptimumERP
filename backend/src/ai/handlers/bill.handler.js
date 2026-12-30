@@ -74,7 +74,7 @@ const models = {
     NotFound: PurchaseOrderNotFound,
     dto: purchaseOrderDto,
   },
-  quote: {
+  quotes: {
     NotFound: QuoteNotFound,
     Duplicate: QuotationDuplicate,
     Bill: Quotes,
@@ -247,8 +247,10 @@ const billHandler = {
   download_bill: async (params) => {
     try {
       const modelProps = models[params.type];
+      if (!modelProps) {
+        throw new Error(`Invalid or missing document type: "${params.type}". Supported types are: ${Object.keys(models).join(", ")}`);
+      }
       const { Bill } = modelProps;
-      if (!Bill) throw new Error("Invalid bill type");
 
       const filter = { org: params.org };
       if (params.billId) filter._id = params.billId;
@@ -286,6 +288,10 @@ const billHandler = {
         filter.docModel = params.type;
       }
 
+      const page = Math.max(parseInt(params.page, 10) || 1, 1);
+      const limit = Math.min(Math.max(parseInt(params.limit, 10) || 10, 1), 25);
+      const skip = (page - 1) * limit;
+
       if (params.partyId) {
         filter.party = params.partyId;
       } else if (params.partyName) {
@@ -294,9 +300,21 @@ const billHandler = {
           null,
           params.org,
         );
-        if (parties.length > 0) {
-          filter.party = { $in: parties.map((p) => p._id) };
+        if (parties.length === 0) {
+          return {
+            data: [],
+            matchedParty: false,
+            message: `No party found matching "${params.partyName}".`,
+            pagination: {
+              total: 0,
+              page,
+              limit,
+              totalPages: 0,
+              hasMore: false,
+            },
+          };
         }
+        filter.party = { $in: parties.map((p) => p._id) };
       }
 
       const displaySetting = await settingService.getDisplaySettingForOrg(
@@ -323,10 +341,6 @@ const billHandler = {
         if (params.startDate) filter.date.$gte = new Date(params.startDate);
         if (params.endDate) filter.date.$lte = new Date(params.endDate);
       }
-
-      const page = Math.max(parseInt(params.page, 10) || 1, 1);
-      const limit = Math.min(Math.max(parseInt(params.limit, 10) || 10, 1), 25);
-      const skip = (page - 1) * limit;
 
       const [total, transactions] = await Promise.all([
         Transaction.countDocuments(filter),
@@ -383,8 +397,10 @@ const billHandler = {
   },
   find_bill: async (params) => {
     const modelProps = models[params.type];
+    if (!modelProps) {
+      throw new Error(`Invalid or missing document type: "${params.type}". Supported types are: ${Object.keys(models).join(", ")}`);
+    }
     const { Bill } = modelProps;
-    if (!Bill) throw new Error("Invalid bill type");
     const filter = { org: params.org };
     if (params.billId) filter._id = params.billId;
     if (params.billNumber) filter.num = params.billNumber;
@@ -400,8 +416,10 @@ const billHandler = {
   get_activity_log: async (params) => {
     try {
       const modelProps = models[params.type];
+      if (!modelProps) {
+        throw new Error(`Invalid or missing document type: "${params.type}". Supported types are: ${Object.keys(models).join(", ")}`);
+      }
       const { Bill } = modelProps;
-      if (!Bill) throw new Error("Invalid bill type");
 
       const filter = { org: params.org };
       if (params.billId) filter._id = params.billId;

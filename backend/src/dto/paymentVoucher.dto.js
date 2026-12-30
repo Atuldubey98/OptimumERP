@@ -2,7 +2,7 @@ const Joi = require("joi");
 
 const baseVoucherFields = {
   description: Joi.string().allow("").label("Description"),
-  amount: Joi.number().integer().label("Amount"),
+  amount: Joi.number().integer().positive().label("Amount"),
   paymentMode: Joi.string().allow("").label("Payment Mode"),
   date: Joi.string().label("Date"),
   party: Joi.string().label("Party"),
